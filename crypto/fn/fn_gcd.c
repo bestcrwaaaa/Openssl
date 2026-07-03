@@ -225,7 +225,7 @@ int OSSL_FN_gcd(OSSL_FN *r, const OSSL_FN *a, const OSSL_FN *b,
         OSSL_FN_ULONG cond = delta_pos & v_odd;
         unsigned int condb = (unsigned int)(cond & (OSSL_FN_ULONG)1);
 
-        delta = (-condb & (unsigned int)-delta)
+        delta = ((0 - condb) & (unsigned int)-delta)
             | ((condb - 1) & (unsigned int)delta);
         uneg ^= (int)condb;
         ossl_fn_ct_swap(cond, u, v, nwords, &uneg, &vneg);

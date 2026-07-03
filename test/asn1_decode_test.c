@@ -374,8 +374,42 @@ static int test_d2i_read_bio_indefinite_truncated(void)
     unsigned long e;
     int ret = 0;
 
-    if (!TEST_ptr(bio = BIO_new_mem_buf(truncated_indefinite,
-                                        sizeof(truncated_indefinite))))
+    bio = BIO_new_mem_buf(truncated_indefinite, sizeof(truncated_indefinite));
+    if (!TEST_ptr(bio))
+        goto err;
+    ERR_clear_error();
+
+    if (!TEST_int_lt(asn1_d2i_read_bio(bio, &buf), 0))
+        goto err;
+    e = ERR_peek_last_error();
+    if (!TEST_int_eq(ERR_GET_LIB(e), ERR_LIB_ASN1)
+        || !TEST_int_eq(ERR_GET_REASON(e), ASN1_R_NOT_ENOUGH_DATA))
+        goto err;
+
+    ret = 1;
+err:
+    BUF_MEM_free(buf);
+    BIO_free(bio);
+    return ret;
+}
+
+/*
+ * An EOF reached part-way through an object's header, with some header bytes
+ * already buffered, is truncation as well.  This exercises the "diff != 0" arm
+ * of the header-read check (distinct from the body read handled elsewhere).
+ */
+static int test_d2i_read_bio_partial_header(void)
+{
+    /* SEQUENCE with a 2-byte long-form length, but only one length byte given */
+    static const unsigned char partial_header[] = {
+        0x30, 0x82, 0x01 /* SEQUENCE, length declared as 2 bytes, 1 present */
+    };
+    BIO *bio = NULL;
+    BUF_MEM *buf = NULL;
+    unsigned long e;
+    int ret = 0;
+
+    if (!TEST_ptr(bio = BIO_new_mem_buf(partial_header, sizeof(partial_header))))
         goto err;
     ERR_clear_error();
 
@@ -409,5 +443,6 @@ int setup_tests(void)
     ADD_TEST(test_d2i_read_bio_clean_eof);
     ADD_TEST(test_d2i_read_bio_truncated);
     ADD_TEST(test_d2i_read_bio_indefinite_truncated);
+    ADD_TEST(test_d2i_read_bio_partial_header);
     return 1;
 }
